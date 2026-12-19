@@ -4,6 +4,9 @@
 mod crash_retention;
 #[path = "entry/starling.rs"]
 mod starling;
+#[cfg(all(target_os = "ios", feature = "client"))]
+#[path = "entry/ios.rs"]
+mod ios;
 #[cfg(feature = "client")]
 #[path = "sunrise_look.rs"]
 mod sunrise_look;
@@ -48,15 +51,17 @@ pub fn prepare() -> Startup {
     #[cfg(feature = "client")]
     crash::after_panic(crate::graphics::forget_start_markers_after_panic);
     // The holder (mod lease process) is built for desktop only.
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     sunrise_mod_package::holder::enter();
     let result: sunrise_game_data::Result<_> = (|| {
         let mut command = std::process::Command::new(std::env::current_exe()?);
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(any(target_os = "android", all(target_os = "ios", feature = "client"))))]
         command.args(std::env::args_os().skip(1));
         // The process has no command line: `sunrise-args.txt`'s, read by `android::main`.
         #[cfg(target_os = "android")]
         command.args(crate::android::args());
+        #[cfg(all(target_os = "ios", feature = "client"))]
+        ios::configure(&mut command)?;
         let launch = LaunchArguments::for_command(&command)?;
         let options = game::Options::validate(launch.clone())?;
         Ok((launch, options))
@@ -68,9 +73,9 @@ pub fn prepare() -> Startup {
     let Some(options) = options else {
         std::process::exit(0);
     };
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let capture = sunrise_mod_package::holder::acquire(&launch);
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     let capture = None;
     // Native libraries (including their initializers and hook factories) have not run yet.
     TICKET_ACTIVATION.get_or_init(|| {

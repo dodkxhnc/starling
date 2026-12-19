@@ -1,0 +1,47 @@
+name: iOS prototype
+
+on:
+  push:
+    branches: [ios-prototype]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [device, simulator]
+        include:
+          - platform: device
+            target: aarch64-apple-ios
+            artifact: target/ios/iphoneos/Starling-unsigned.ipa
+          - platform: simulator
+            target: aarch64-apple-ios-sim
+            artifact: target/ios/iphonesimulator/Starling-simulator.zip
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          rustup override set stable
+      - name: Build
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: bash packaging/ios/build.sh "$PLATFORM"
+      - name: Archive simulator bundle
+        if: matrix.platform == 'simulator'
+        run: |
+          cd target/ios/iphonesimulator
+          ditto -c -k --keepParent Starling.app Starling-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starling-ios-${{ matrix.platform }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error

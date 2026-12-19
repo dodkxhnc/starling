@@ -32,6 +32,7 @@ pub fn main() {
 /// Runs the game with the hooks registered so far and statically linked built-in mods.
 pub fn main_with(builtins: &[BuiltInMod]) {
     let startup = sunrise_client::entry::prepare();
+    #[cfg(not(target_os = "ios"))]
     std::hint::black_box(&sunrise_mod_package::holder::CAPABILITY);
     sunrise_mod_host::main_with(Vec::new(), &[], builtins, startup);
 }
